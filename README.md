@@ -45,3 +45,7 @@ to the clock, or enable it under *Settings → Personalization → Taskbar → O
    or unplugged.
 4. A full read runs every 5 minutes as a safety net (every 15 s if the mouse is silent and no
    link notifications are available), then unused memory is handed back to Windows.
+
+## License
+
+[MIT](LICENSE)
