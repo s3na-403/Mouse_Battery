@@ -1,9 +1,10 @@
 # Mouse Battery
 
-Affiche le pourcentage de batterie d'une **Logitech G Pro X Superlight** directement dans
-l'icône de la barre des tâches Windows.
+Affiche le pourcentage de batterie d'une **Logitech G Pro X Superlight** (le chiffre seul,
+en Segoe UI Semilight) dans une icône de la zone de notification Windows.
 
-- **Ultra léger** : exécutable d'environ 10 Ko, environ 0,1 Mo de RAM.
+- **Ultra léger** : exécutable de 10 Ko, environ 0,13 Mo de RAM, mode efficacité de
+  Windows 11 (EcoQoS, priorité basse), icône redessinée seulement quand la valeur change.
 - **Sans G HUB** : l'app interroge la souris elle-même via le protocole HID++ de Logitech,
   à travers le récepteur Lightspeed ou le câble USB.
 - **Couleurs** : chiffre normal, **vert** en charge, **rouge** sous 20 %, `--` si la souris

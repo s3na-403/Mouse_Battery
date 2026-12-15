@@ -5,7 +5,7 @@ where clang >nul 2>nul || (
     echo clang introuvable. Installe LLVM-MinGW : winget install MartinStorsjo.LLVM-MinGW.UCRT
     exit /b 1
 )
-clang -std=c11 -Os -Wall -Wextra ^
+clang -std=c11 -Os -Wall -Wextra -Wno-missing-field-initializers -fno-ident ^
     -ffreestanding -fno-stack-protector -mno-stack-arg-probe ^
     -fno-asynchronous-unwind-tables -fno-unwind-tables ^
     -nostdlib -mwindows -s -Wl,-e,entry -Wl,--gc-sections ^
