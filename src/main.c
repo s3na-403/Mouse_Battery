@@ -463,6 +463,8 @@ static void show_menu(void) {
 }
 
 static LRESULT CALLBACK wnd_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
+    // Any activity (posted or sent message) touches pages: hand them back once things are quiet
+    if (msg != WM_TIMER || wp != T_TRIM) SetTimer(w, T_TRIM, 3000, NULL);
     switch (msg) {
     case WM_TIMER:
         if (wp == T_TRIM) {
@@ -540,7 +542,6 @@ void entry(void) {
     g_nid.uCallbackMessage = WM_TRAY;
     update_tray(TRUE);
     poll();
-    SetTimer(g_wnd, T_TRIM, 3000, NULL);
 
     // Wait for window messages and for reports from the mouse at the same time
     for (;;) {
@@ -554,16 +555,12 @@ void entry(void) {
         r = MsgWaitForMultipleObjectsEx(n, ev, INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
         if (r < WAIT_OBJECT_0 + n) {
             on_report(src[r - WAIT_OBJECT_0]);
-        } else {
-            BOOL trim_only = TRUE;
-            while (PeekMessageW(&m, NULL, 0, 0, PM_REMOVE)) {
-                if (m.message == WM_QUIT) ExitProcess(0);
-                if (m.message != WM_TIMER || m.wParam != T_TRIM) trim_only = FALSE;
-                DispatchMessageW(&m);
-            }
-            if (trim_only) continue;
+            SetTimer(g_wnd, T_TRIM, 3000, NULL);
+            continue;
         }
-        // Hand back the pages this activity touched once things are quiet again
-        SetTimer(g_wnd, T_TRIM, 3000, NULL);
+        while (PeekMessageW(&m, NULL, 0, 0, PM_REMOVE)) {
+            if (m.message == WM_QUIT) ExitProcess(0);
+            DispatchMessageW(&m);
+        }
     }
 }
