@@ -22,8 +22,8 @@ void *memcpy(void *d, const void *s, size_t n) { __movsb(d, s, n); return d; }
 #define MODEL       L"G Pro X Superlight"
 #define RUN_KEY     L"Software\\Microsoft\\Windows\\CurrentVersion\\Run"
 #define THEME_KEY   L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"
-#define FONT        L"Segoe UI"
-#define FONT_WEIGHT 350
+#define FONT        L"Segoe UI Variable Text"   // shortcut: Windows 11 UI font; Windows 10 substitutes another sans-serif
+#define FONT_WEIGHT FW_NORMAL
 #define WM_TRAY     (WM_APP + 1)
 #define POLL_SLOW   300000   // safety net: changes normally arrive as events
 #define POLL_RETRY  15000    // mouse silent and no link notifications to wait for

@@ -1,6 +1,6 @@
 # Mouse Battery
 
-Shows the battery level of a **Logitech G Pro X Superlight** as a number (Segoe UI Semilight)
+Shows the battery level of a **Logitech G Pro X Superlight** as a number (Segoe UI Variable, the Windows 11 UI font)
 in a Windows notification area icon.
 
 - **Tiny**: 10 KB executable, about 0.13 MB of RAM, Windows 11 efficiency mode (EcoQoS, low
