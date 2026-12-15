@@ -352,7 +352,7 @@ static void update_tray(BOOL add) {
         last_pct = g_pct; last_charge = g_charge; last_state = g_state; last_rgb = rgb; last_s = s;
         g_nid.hIcon = g_icon = make_icon(s, rgb);
         if (g_pct < 0)
-            lstrcpyW(g_nid.szTip, L"Mouse not detected");
+            lstrcpyW(g_nid.szTip, g_state == ST_ASLEEP ? L"Mouse asleep" : L"Mouse not detected");
         else
             wsprintfW(g_nid.szTip, MODEL L": %d%%%s", g_pct,
                       g_state == ST_ASLEEP ? L" (asleep)" : g_state == ST_GONE ? L" (not connected)"
