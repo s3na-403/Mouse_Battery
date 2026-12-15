@@ -24,7 +24,7 @@ void *memcpy(void *d, const void *s, size_t n) { __movsb((unsigned char *)d, (co
 
 // Style du chiffre : police, graisse (FW_LIGHT fine .. FW_BOLD epaisse), taille du "%"
 // (0 = pas de "%"), affinage horizontal max des chiffres (en % de la largeur normale).
-static const DrawStyle STYLE = { L"Segoe UI", FW_NORMAL, 0, 100 };
+static const DrawStyle STYLE = { L"Segoe UI", 350 /* Semilight */, 0, 100 };
 
 #define APP_NAME     L"MouseBattery"
 #define RUN_KEY      L"Software\\Microsoft\\Windows\\CurrentVersion\\Run"
