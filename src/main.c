@@ -9,6 +9,7 @@
 #include <shellapi.h>
 #include <setupapi.h>
 #include <dbt.h>
+#include <imm.h>
 #include <hidusage.h>
 #include <hidpi.h>
 #include <hidsdi.h>
@@ -32,7 +33,7 @@ void *memcpy(void *d, const void *s, size_t n) { __movsb(d, s, n); return d; }
 #define PATH_MAX_W  512
 
 enum { ID_REFRESH = 1, ID_AUTOSTART, ID_QUIT };
-enum { T_POLL = 1, T_SOON };
+enum { T_POLL = 1, T_SOON, T_TRIM };
 enum { ST_OK, ST_ASLEEP, ST_GONE };
 
 // PID -> HID++ device index (1: through receiver, 0xFF: wired)
@@ -400,7 +401,6 @@ static void poll(void) {
     listen_start(&g_lsn[1]);
     SetCoalescableTimer(g_wnd, T_POLL,
                         g_state == ST_ASLEEP && g_lsn[1].h == INVALID_HANDLE_VALUE ? POLL_RETRY : POLL_SLOW, NULL, 10000);
-    SetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
 }
 
 static void on_report(Listener *l) {
@@ -465,6 +465,11 @@ static void show_menu(void) {
 static LRESULT CALLBACK wnd_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_TIMER:
+        if (wp == T_TRIM) {
+            KillTimer(w, T_TRIM);
+            SetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
+            return 0;
+        }
         if (wp == T_SOON) KillTimer(w, T_SOON);
         poll();
         return 0;
@@ -513,6 +518,7 @@ void entry(void) {
     SetProcessInformation(GetCurrentProcess(), ProcessMemoryPriority, &mem, sizeof mem);
     SetPriorityClass(GetCurrentProcess(), IDLE_PRIORITY_CLASS);
     SetProcessDPIAware();
+    ImmDisableIME((DWORD)-1);   // no text input here: keeps the text services framework out
 
     g_ov.hEvent = CreateEventW(NULL, TRUE, FALSE, NULL);
     g_lsn[0].ov.hEvent = CreateEventW(NULL, TRUE, FALSE, NULL);
@@ -534,6 +540,7 @@ void entry(void) {
     g_nid.uCallbackMessage = WM_TRAY;
     update_tray(TRUE);
     poll();
+    SetTimer(g_wnd, T_TRIM, 3000, NULL);
 
     // Wait for window messages and for reports from the mouse at the same time
     for (;;) {
@@ -547,11 +554,16 @@ void entry(void) {
         r = MsgWaitForMultipleObjectsEx(n, ev, INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
         if (r < WAIT_OBJECT_0 + n) {
             on_report(src[r - WAIT_OBJECT_0]);
-            continue;
+        } else {
+            BOOL trim_only = TRUE;
+            while (PeekMessageW(&m, NULL, 0, 0, PM_REMOVE)) {
+                if (m.message == WM_QUIT) ExitProcess(0);
+                if (m.message != WM_TIMER || m.wParam != T_TRIM) trim_only = FALSE;
+                DispatchMessageW(&m);
+            }
+            if (trim_only) continue;
         }
-        while (PeekMessageW(&m, NULL, 0, 0, PM_REMOVE)) {
-            if (m.message == WM_QUIT) ExitProcess(0);
-            DispatchMessageW(&m);
-        }
+        // Hand back the pages this activity touched once things are quiet again
+        SetTimer(g_wnd, T_TRIM, 3000, NULL);
     }
 }

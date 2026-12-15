@@ -10,6 +10,6 @@ clang -std=c11 -Os -Wall -Wextra -Wno-missing-field-initializers -fno-ident ^
     -fno-asynchronous-unwind-tables -fno-unwind-tables ^
     -nostdlib -mwindows -s -Wl,-e,entry -Wl,--gc-sections ^
     -o MouseBattery.exe src\main.c ^
-    -lkernel32 -luser32 -lgdi32 -lshell32 -ladvapi32 -lhid -lsetupapi
+    -lkernel32 -luser32 -lgdi32 -lshell32 -ladvapi32 -limm32 -lhid -lsetupapi
 if errorlevel 1 exit /b 1
 echo OK: MouseBattery.exe
