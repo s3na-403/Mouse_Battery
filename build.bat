@@ -1,8 +1,8 @@
 @echo off
-rem Compile MouseBattery.exe avec clang (LLVM-MinGW), sans bibliotheque C.
+rem Builds MouseBattery.exe with clang (LLVM-MinGW), without the C runtime.
 setlocal
 where clang >nul 2>nul || (
-    echo clang introuvable. Installe LLVM-MinGW : winget install MartinStorsjo.LLVM-MinGW.UCRT
+    echo clang not found. Install LLVM-MinGW: winget install MartinStorsjo.LLVM-MinGW.UCRT
     exit /b 1
 )
 clang -std=c11 -Os -Wall -Wextra -Wno-missing-field-initializers -fno-ident ^
@@ -12,4 +12,4 @@ clang -std=c11 -Os -Wall -Wextra -Wno-missing-field-initializers -fno-ident ^
     -o MouseBattery.exe src\main.c ^
     -lkernel32 -luser32 -lgdi32 -lshell32 -ladvapi32 -lhid -lsetupapi
 if errorlevel 1 exit /b 1
-echo OK : MouseBattery.exe
+echo OK: MouseBattery.exe

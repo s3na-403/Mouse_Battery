@@ -1,4 +1,4 @@
-# Fichiers generes par la compilation
+# Build output
 *.exe
 *.o
 *.obj

@@ -1,37 +1,41 @@
 # Mouse Battery
 
-Affiche le pourcentage de batterie d'une **Logitech G Pro X Superlight** (le chiffre seul,
-en Segoe UI Semilight) dans une icône de la zone de notification Windows.
+Shows the battery level of a **Logitech G Pro X Superlight** as a number (Segoe UI Semilight)
+in a Windows notification area icon.
 
-- **Ultra léger** : exécutable de 10 Ko, environ 0,13 Mo de RAM, mode efficacité de
-  Windows 11 (EcoQoS, priorité basse), icône redessinée seulement quand la valeur change.
-- **Sans G HUB** : l'app interroge la souris elle-même via le protocole HID++ de Logitech,
-  à travers le récepteur Lightspeed ou le câble USB.
-- **Couleurs** : chiffre normal, **vert** en charge, **rouge** sous 20 %, `--` si la souris
-  est éteinte ou en veille.
-- **Clic gauche** : actualiser. **Clic droit** : actualiser, lancer au démarrage, quitter.
+- **Tiny**: 10 KB executable, about 0.13 MB of RAM, Windows 11 efficiency mode (EcoQoS, low
+  priority), and the icon is only redrawn when the value changes.
+- **No G HUB needed**: the app talks to the mouse directly over Logitech's HID++ protocol,
+  through the Lightspeed receiver or the USB cable.
+- **Colors**: regular text, **green** while charging, **red** at 20 % or less, `--` when the
+  mouse is off or asleep.
+- **Left click**: refresh. **Right click**: refresh, start with Windows, quit.
 
-## Compiler
+## Download
 
-Il faut [LLVM-MinGW](https://github.com/mstorsjo/llvm-mingw) :
+Grab `MouseBattery.exe` from the [Releases](../../releases) page. The executable is not signed,
+so Windows may show "Windows protected your PC" on first launch: click **More info → Run anyway**.
+
+## Build
+
+Requires [LLVM-MinGW](https://github.com/mstorsjo/llvm-mingw):
 
 ```bat
 winget install MartinStorsjo.LLVM-MinGW.UCRT
 build.bat
 ```
 
-Le script produit `MouseBattery.exe`.
+The script produces `MouseBattery.exe`.
 
-## Afficher l'icône sur la barre des tâches
+## Keep the icon visible
 
-Sous Windows 11, une nouvelle icône arrive dans le menu caché (flèche **^**). Pour l'avoir
-toujours visible, glisse-la à côté de l'horloge, ou active-la dans *Paramètres → Barre des
-tâches → Autres icônes de la barre d'état système*.
+On Windows 11, new icons land in the hidden overflow menu (the **^** arrow). Drag the icon next
+to the clock, or enable it under *Settings → Personalization → Taskbar → Other system tray icons*.
 
-## Comment ça marche
+## How it works
 
-1. L'app cherche un récepteur Lightspeed ou une Superlight en USB (identifiant Logitech `046D`).
-2. Elle ouvre son canal HID++ et repère la fonction batterie de la souris :
-   `0x1004` (pourcentage), `0x1001` (tension convertie en %) ou `0x1000`.
-3. Elle relit la batterie toutes les 60 s (toutes les 15 s si la souris ne répond pas),
-   redessine l'icône, puis rend sa mémoire inutilisée à Windows.
+1. The app looks for a Lightspeed receiver or a wired Superlight (Logitech vendor ID `046D`).
+2. It opens the HID++ channel and finds the mouse's battery feature: `0x1004` (percentage),
+   `0x1001` (voltage, converted to a percentage) or `0x1000`.
+3. It reads the battery every 60 s (every 15 s while the mouse doesn't answer), updates the
+   icon if needed, then hands unused memory back to Windows.

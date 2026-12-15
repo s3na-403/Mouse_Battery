@@ -1,5 +1,5 @@
-// Mouse Battery : batterie d'une Logitech G Pro X Superlight dans la zone de notification.
-// Win32 sans CRT, lecture HID++ 2.0 via le recepteur Lightspeed ou le cable USB.
+// Mouse Battery: Logitech G Pro X Superlight battery level in the Windows notification area.
+// Win32 without CRT, reads HID++ 2.0 through the Lightspeed receiver or the USB cable.
 
 #define _WIN32_WINNT 0x0A00
 #define WIN32_LEAN_AND_MEAN
@@ -30,7 +30,7 @@ void *memcpy(void *d, const void *s, size_t n) { __movsb(d, s, n); return d; }
 
 enum { ID_REFRESH = 1, ID_AUTOSTART, ID_QUIT };
 
-// PID -> index HID++ (1 : via recepteur, 0xFF : cable)
+// PID -> HID++ device index (1: through receiver, 0xFF: wired)
 static const struct { WORD pid; BYTE idx; } DEVICES[] = {
     { 0xC539, 0x01 }, { 0xC547, 0x01 }, { 0xC54D, 0x01 },
     { 0xC094, 0xFF }, { 0xC09B, 0xFF },
@@ -41,7 +41,7 @@ static HANDLE g_dev = INVALID_HANDLE_VALUE;
 static OVERLAPPED g_ov;
 static BYTE g_idx, g_feat;
 static WORD g_featId;
-static int g_pct = -1, g_charge;   // g_charge : 0 batterie, 1 en charge, 2 chargee
+static int g_pct = -1, g_charge;   // g_charge: 0 discharging, 1 charging, 2 full
 static HICON g_icon;
 static UINT g_wmTaskbar;
 static NOTIFYICONDATAW g_nid;
@@ -57,7 +57,7 @@ static BOOL io_wait(BOOL started, DWORD ms) {
     return GetOverlappedResult(g_dev, &g_ov, &n, FALSE);
 }
 
-// 1 : reponse, 0 : erreur HID++, -1 : pas de reponse
+// 1: response, 0: HID++ error, -1: no response
 static int hidpp(BYTE feat, BYTE func, BYTE p0, BYTE p1, BYTE r[20]) {
     BYTE req[20] = { 0x11, g_idx, feat, (BYTE)(func << 4 | SW_ID), p0, p1 };
     ULONGLONG end, now;
@@ -73,7 +73,7 @@ static int hidpp(BYTE feat, BYTE func, BYTE p0, BYTE p1, BYTE r[20]) {
     return -1;
 }
 
-// Superlight 1 : la souris donne une tension, convertie avec une courbe Li-ion par paliers de 10 %
+// The original Superlight reports a voltage; map it with a Li-ion discharge curve in 10 % steps
 static int volt_to_pct(int mv) {
     static const WORD t[11] = { 3500, 3671, 3717, 3751, 3778, 3811, 3859, 3922, 3989, 4067, 4186 };
     int i = 1;
@@ -83,7 +83,7 @@ static int volt_to_pct(int mv) {
     return (i - 1) * 10 + (mv - t[i - 1]) * 10 / (t[i] - t[i - 1]);
 }
 
-// Fonctions batterie HID++ : 0x1004 (unified), 0x1001 (tension), 0x1000 (status)
+// HID++ battery features: 0x1004 (unified), 0x1001 (voltage), 0x1000 (status)
 static BOOL read_battery(void) {
     static const WORD ids[3] = { 0x1004, 0x1001, 0x1000 };
     BYTE r[20];
@@ -111,7 +111,7 @@ static void close_device(void) {
     g_feat = 0;
 }
 
-// Cherche la collection HID++ longue (page 0xFF00, usage 2) d'un appareil connu qui repond
+// Find the long HID++ collection (page 0xFF00, usage 2) of a known device that answers
 static BOOL find_device(void) {
     static union { SP_DEVICE_INTERFACE_DETAIL_DATA_W d; BYTE raw[1024]; } det;
     SP_DEVICE_INTERFACE_DATA ifd = { sizeof ifd };
@@ -156,7 +156,7 @@ static BOOL find_device(void) {
     return g_dev != INVALID_HANDLE_VALUE;
 }
 
-// Ecrit dans px (s x s) l'opacite 0..255 du texte, le plus grand possible et centre
+// Write the text coverage (0..255) into px (s x s), as large as it fits, centered
 static void draw_text(DWORD *px, int s, const WCHAR *t, int n) {
     int w = s * 3, h = s * 2, em, x, y, i;
     BITMAPINFO bi = { { sizeof bi.bmiHeader, w, -h, 1, 32 } };
@@ -172,7 +172,7 @@ static void draw_text(DWORD *px, int s, const WCHAR *t, int n) {
     SetTextColor(dc, 0xFFFFFF);
     SetTextAlign(dc, TA_BASELINE);
 
-    // Estimation a partir de la largeur a em = s, puis on descend jusqu'a ce que l'encre tienne
+    // Estimate from the width at em = s, then shrink until the ink fits
     f = CreateFontW(-s, 0, 0, 0, FONT_WEIGHT, 0, 0, 0, 0, 0, 0, ANTIALIASED_QUALITY, 0, FONT);
     DeleteObject(SelectObject(dc, f));
     GetTextExtentPoint32W(dc, t, n, &ext);
@@ -231,7 +231,7 @@ static HICON make_icon(int s, DWORD rgb) {
     return icon;
 }
 
-// Ne redessine que si le chiffre, la charge, le theme ou la taille ont change
+// Redraw only when the value, charge state, theme or icon size changed
 static void update_tray(BOOL add) {
     static int last_pct = -2, last_charge, last_s;
     static DWORD last_rgb;
@@ -250,10 +250,10 @@ static void update_tray(BOOL add) {
         last_pct = g_pct; last_charge = g_charge; last_rgb = rgb; last_s = s;
         g_nid.hIcon = g_icon = make_icon(s, rgb);
         if (g_pct < 0)
-            lstrcpyW(g_nid.szTip, L"Souris non détectée");
+            lstrcpyW(g_nid.szTip, L"Mouse not detected");
         else
-            wsprintfW(g_nid.szTip, L"G Pro X Superlight : %d %%%s", g_pct,
-                      g_charge == 1 ? L" (en charge)" : g_charge == 2 ? L" (chargée)" : L"");
+            wsprintfW(g_nid.szTip, L"G Pro X Superlight: %d%%%s", g_pct,
+                      g_charge == 1 ? L" (charging)" : g_charge == 2 ? L" (charged)" : L"");
         if (!add && !Shell_NotifyIconW(NIM_MODIFY, &g_nid)) add = TRUE;
         if (old) DestroyIcon(old);
     }
@@ -293,10 +293,10 @@ static void show_menu(void) {
     HMENU m = CreatePopupMenu();
     POINT p;
 
-    AppendMenuW(m, MF_STRING, ID_REFRESH, L"Actualiser");
-    AppendMenuW(m, autostart_enabled() ? MF_CHECKED : MF_STRING, ID_AUTOSTART, L"Lancer au démarrage de Windows");
+    AppendMenuW(m, MF_STRING, ID_REFRESH, L"Refresh");
+    AppendMenuW(m, autostart_enabled() ? MF_CHECKED : MF_STRING, ID_AUTOSTART, L"Start with Windows");
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
-    AppendMenuW(m, MF_STRING, ID_QUIT, L"Quitter");
+    AppendMenuW(m, MF_STRING, ID_QUIT, L"Quit");
     GetCursorPos(&p);
     SetForegroundWindow(g_wnd);
     TrackPopupMenu(m, TPM_RIGHTBUTTON, p.x, p.y, 0, g_wnd, NULL);
@@ -345,7 +345,7 @@ void entry(void) {
     CreateMutexW(NULL, TRUE, L"Local\\" APP);
     if (GetLastError() == ERROR_ALREADY_EXISTS) ExitProcess(0);
 
-    // Mode efficacite : coeurs economes, priorite et memoire basses
+    // Efficiency mode: EcoQoS, low CPU and memory priority
     SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &eco, sizeof eco);
     SetProcessInformation(GetCurrentProcess(), ProcessMemoryPriority, &mem, sizeof mem);
     SetPriorityClass(GetCurrentProcess(), IDLE_PRIORITY_CLASS);
