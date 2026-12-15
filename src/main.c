@@ -20,6 +20,12 @@
 void *memset(void *d, int c, size_t n) { __stosb((unsigned char *)d, (unsigned char)c, n); return d; }
 void *memcpy(void *d, const void *s, size_t n) { __movsb((unsigned char *)d, (const unsigned char *)s, n); return d; }
 
+#include "draw.h"
+
+// Style du chiffre : police, graisse (FW_LIGHT fine .. FW_BOLD epaisse), taille du "%"
+// (0 = pas de "%"), affinage horizontal max des chiffres (en % de la largeur normale).
+static const DrawStyle STYLE = { L"Segoe UI", FW_NORMAL, 0, 80 };
+
 #define APP_NAME     L"MouseBattery"
 #define RUN_KEY      L"Software\\Microsoft\\Windows\\CurrentVersion\\Run"
 #define THEME_KEY    L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"
@@ -221,24 +227,20 @@ static BOOL light_theme(void) {
     return v != 0;
 }
 
-// Dessine le pourcentage dans une icone (texte lisse, fond transparent).
+// Dessine le pourcentage (chiffre seul) dans une icone, aussi grand que possible.
 static HICON make_icon(void) {
-    static BYTE maskbits[64 * 8];          // masque vide : la transparence vient du canal alpha
-    int s = GetSystemMetrics(SM_CXSMICON), em, i;
+    static BYTE maskbits[DRAW_MAX * DRAW_MAX / 8];  // masque vide : la transparence vient du canal alpha
+    int s = GetSystemMetrics(SM_CXSMICON), i;
     BOOL light = light_theme();
     BITMAPINFO bi = { 0 };
     DWORD *px, rgb;
     WCHAR txt[8];
-    RECT rc;
-    SIZE ext;
-    HDC dc;
     HBITMAP bmp, mask;
-    HFONT font = NULL;
     ICONINFO ii;
     HICON icon;
     int len;
 
-    if (s > 64) s = 64;
+    if (s > DRAW_MAX) s = DRAW_MAX;
     if (g_pct < 0) { txt[0] = L'-'; txt[1] = L'-'; txt[2] = 0; len = 2; }
     else len = wsprintfW(txt, L"%d", g_pct);
 
@@ -254,27 +256,10 @@ static HICON make_icon(void) {
     bi.bmiHeader.biBitCount = 32;
     bi.bmiHeader.biCompression = BI_RGB;
 
-    dc = CreateCompatibleDC(NULL);
-    bmp = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, (void **)&px, NULL, 0);
-    SelectObject(dc, bmp);
+    bmp = CreateDIBSection(NULL, &bi, DIB_RGB_COLORS, (void **)&px, NULL, 0);
+    draw_fit(px, s, txt, len, FALSE, &STYLE);
 
-    // Plus grande police dont le texte tient dans la largeur de l'icone.
-    for (em = s + s / 4; em > 6; em--) {
-        if (font) DeleteObject(font);
-        font = CreateFontW(-em, 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
-                           ANTIALIASED_QUALITY, DEFAULT_PITCH, L"Segoe UI");
-        SelectObject(dc, font);
-        GetTextExtentPoint32W(dc, txt, len, &ext);
-        if (ext.cx <= s + 1) break;
-    }
-
-    SetBkMode(dc, TRANSPARENT);
-    SetTextColor(dc, RGB(255, 255, 255));
-    rc.left = -1; rc.top = 0; rc.right = s + 1; rc.bottom = s;
-    DrawTextW(dc, txt, len, &rc, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-    GdiFlush();
-
-    // Texte blanc sur noir -> la luminosite devient l'opacite, puis on applique la couleur.
+    // L'opacite calculee par draw_fit est combinee a la couleur choisie.
     for (i = 0; i < s * s; i++) px[i] = ((px[i] & 0xFF) << 24) | rgb;
 
     mask = CreateBitmap(s, s, 1, 1, maskbits);
@@ -284,8 +269,6 @@ static HICON make_icon(void) {
     ii.hbmColor = bmp;
     icon = CreateIconIndirect(&ii);
 
-    DeleteDC(dc);
-    DeleteObject(font);
     DeleteObject(bmp);
     DeleteObject(mask);
     return icon;
