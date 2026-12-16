@@ -16,6 +16,8 @@ jobs:
         run: |
           $v = "20261202"
           Invoke-WebRequest "https://github.com/mstorsjo/llvm-mingw/releases/download/$v/llvm-mingw-$v-ucrt-x86_64.zip" -OutFile llvm-mingw.zip
+          # Same hash as the winget manifest for this release: refuse a swapped archive
+          if ((Get-FileHash llvm-mingw.zip).Hash -ne "89853CEEAE5863C9E69B13576D0DA910B586AFF5B250A3A4C2951CD71B497158") { throw "llvm-mingw.zip checksum mismatch" }
           Expand-Archive llvm-mingw.zip -DestinationPath $env:RUNNER_TEMP
           "$env:RUNNER_TEMP\llvm-mingw-$v-ucrt-x86_64\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
 
