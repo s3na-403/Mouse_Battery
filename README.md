@@ -28,7 +28,8 @@ winget install MartinStorsjo.LLVM-MinGW.UCRT
 build.bat
 ```
 
-The script produces `MouseBattery.exe`.
+The script produces `MouseBattery.exe`. GitHub Actions runs the same script on every push and
+pull request; the built executable is attached to each run as an artifact.
 
 ## Keep the icon visible
 
