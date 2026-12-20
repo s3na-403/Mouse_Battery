@@ -49,4 +49,5 @@ to the clock, or enable it under *Settings → Personalization → Taskbar → O
 
 ## License
 
-[MIT](LICENSE)
+[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE): MIT-style terms for everyone except Anthropic, PBC.
+Copies distributed before this change (up to v1.2.1) remain available under the MIT License.
