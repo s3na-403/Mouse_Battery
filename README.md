@@ -3,7 +3,7 @@
 Shows the battery level of a **Logitech G Pro X Superlight** as a number (Segoe UI Variable, the Windows 11 UI font)
 in a Windows notification area icon.
 
-- **Tiny**: 10 KB executable, about 0.13 MB of RAM, Windows 11 efficiency mode (EcoQoS, low
+- **Tiny**: 13 KB executable, about 0.13 MB of RAM, Windows 11 efficiency mode (EcoQoS, low
   priority), and the icon is only redrawn when the value changes.
 - **No G HUB needed**: the app talks to the mouse directly over Logitech's HID++ protocol,
   through the Lightspeed receiver or the USB cable.

@@ -54,6 +54,7 @@ static BYTE g_idx, g_feat;
 static WORD g_featId;
 static int g_pct = -1, g_charge, g_state = ST_GONE;   // g_charge: 0 discharging, 1 charging, 2 full
 static int g_alerted = 100;
+static BOOL g_arrived;   // a HID device came: the mouse may have moved to its cable
 static HICON g_icon;
 static UINT g_wmTaskbar;
 static NOTIFYICONDATAW g_nid;
@@ -99,21 +100,23 @@ static int hidpp(BYTE feat, BYTE func, BYTE p0, BYTE p1, BYTE r[20]) {
     return -1;
 }
 
-// The original Superlight reports a voltage; map it with a Li-ion discharge curve in 10 % steps
+// Some Superlights only report a voltage; map it with a Li-ion discharge curve
 static int volt_to_pct(int mv) {
-    static const WORD t[11] = { 3500, 3671, 3717, 3751, 3778, 3811, 3859, 3922, 3989, 4067, 4186 };
+    static const WORD t[13] = { 3500, 3579, 3646, 3671, 3717, 3751, 3778, 3811, 3859, 3922, 3989, 4067, 4186 };
+    static const BYTE p[13] = { 0, 2, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100 };
     int i = 1;
     if (mv <= t[0]) return 0;
-    if (mv >= t[10]) return 100;
+    if (mv >= t[12]) return 100;
     while (mv > t[i]) i++;
-    return (i - 1) * 10 + (mv - t[i - 1]) * 10 / (t[i] - t[i - 1]);
+    return p[i - 1] + (mv - t[i - 1]) * (p[i] - p[i - 1]) / (t[i] - t[i - 1]);
 }
 
 // Battery events carry the same payload as the matching getter
 static void parse_battery(const BYTE *r) {
     if (g_featId == 0x1001) {
         g_pct = volt_to_pct(r[4] << 8 | r[5]);
-        g_charge = r[6] & 0x80 ? ((r[6] & 7) == 2 ? 2 : 1) : 0;
+        // Bit 7: on external power, then 0: charging, 1: full, 2: not charging
+        g_charge = !(r[6] & 0x80) ? 0 : (r[6] & 7) == 1 ? 2 : (r[6] & 7) == 0;
     } else {
         g_pct = r[4] > 100 ? 100 : r[4];
         g_charge = r[6] == 3 ? 2 : (r[6] == 1 || r[6] == 2 || r[6] == 4);
@@ -337,6 +340,7 @@ static HICON make_icon(int s, DWORD rgb) {
 static void update_tray(BOOL add) {
     static int last_pct = -2, last_charge, last_state, last_s;
     static DWORD last_rgb;
+    static BOOL shown;
     DWORD light = 0, sz = sizeof light, rgb;
     int s = GetSystemMetrics(SM_CXSMICON);
 
@@ -357,10 +361,12 @@ static void update_tray(BOOL add) {
             wsprintfW(g_nid.szTip, MODEL L": %d%%%s", g_pct,
                       g_state == ST_ASLEEP ? L" (asleep)" : g_state == ST_GONE ? L" (not connected)"
                       : g_charge == 1 ? L" (charging)" : g_charge == 2 ? L" (charged)" : L"");
-        if (!add && !Shell_NotifyIconW(NIM_MODIFY, &g_nid)) add = TRUE;
+        shown = shown && Shell_NotifyIconW(NIM_MODIFY, &g_nid);
         if (old) DestroyIcon(old);
     }
-    if (add) Shell_NotifyIconW(NIM_ADD, &g_nid);
+    // A busy taskbar can refuse the icon, typically while Windows starts: try again until it is there
+    if (add || !shown) shown = Shell_NotifyIconW(NIM_ADD, &g_nid) || Shell_NotifyIconW(NIM_MODIFY, &g_nid);
+    if (!shown) SetTimer(g_wnd, T_SOON, 5000, NULL);
 }
 
 // One notification per threshold while discharging; re-armed by charging or going above 20 %
@@ -390,9 +396,10 @@ static void poll(void) {
 
     if (g_dev != INVALID_HANDLE_VALUE && read_battery()) {
         g_state = ST_OK;
-    } else if (g_dev != INVALID_HANDLE_VALUE && g_idx == 1 && HidD_GetAttributes(g_dev, &a)) {
+    } else if (!g_arrived && g_dev != INVALID_HANDLE_VALUE && g_idx == 1 && HidD_GetAttributes(g_dev, &a)) {
         g_state = ST_ASLEEP;   // receiver still there, mouse silent
     } else {
+        g_arrived = FALSE;
         close_device();
         find_device();
     }
@@ -419,11 +426,8 @@ static void on_report(Listener *l) {
             refresh();
         }
     } else if (r[0] == 0x10 && r[1] == g_idx && r[2] == 0x41) {   // receiver: device link changed
-        if (r[4] & 0x40) {
-            if (g_state == ST_OK) g_state = ST_ASLEEP, refresh();
-        } else {
-            SetTimer(g_wnd, T_SOON, 1000, NULL);   // give the mouse a moment before reading
-        }
+        if ((r[4] & 0x40) && g_state == ST_OK) g_state = ST_ASLEEP, refresh();
+        SetTimer(g_wnd, T_SOON, 1000, NULL);   // give the mouse a moment to wake up, or to switch to its cable
     }
     listen_start(l);
 }
@@ -476,6 +480,7 @@ static LRESULT CALLBACK wnd_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         poll();
         return 0;
     case WM_DEVICECHANGE:   // a HID device came or went: debounce, then look again
+        if (wp == DBT_DEVICEARRIVAL) g_arrived = TRUE;
         if (wp == DBT_DEVICEARRIVAL || wp == DBT_DEVICEREMOVECOMPLETE) SetTimer(w, T_SOON, 1000, NULL);
         return TRUE;
     case WM_TRAY:
